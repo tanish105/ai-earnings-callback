@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import argparse
+import logging
+from pathlib import Path
+
+from earnings_signal.config import DB_PATH
+from earnings_signal.db import init_db
+from earnings_signal.ingest_prices import ingest_price_history
+from earnings_signal.ingest_transcripts import ingest_transcript_csv
+from earnings_signal.validation import validate_stage1_data
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    parser = argparse.ArgumentParser(prog="earnings-signal")
+    parser.add_argument("--db", default=str(DB_PATH), help="Path to DuckDB database file.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    subparsers.add_parser("init-db", help="Create or update local database schema.")
+
+    transcripts = subparsers.add_parser("ingest-transcripts", help="Ingest transcript/event CSV.")
+    transcripts.add_argument("csv_path", help="Path to transcript CSV.")
+
+    prices = subparsers.add_parser("ingest-prices", help="Fetch and ingest daily prices.")
+    prices.add_argument("ticker", help="Ticker symbol.")
+    prices.add_argument("--start", required=True, help="Start date, inclusive. Example: 2024-01-01")
+    prices.add_argument("--end", required=True, help="End date, exclusive. Example: 2024-12-31")
+
+    subparsers.add_parser("validate", help="Run Stage 1 data validation checks.")
+
+    args = parser.parse_args()
+    db_path = Path(args.db)
+
+    if args.command == "init-db":
+        init_db(db_path)
+        print(f"Initialized database: {db_path}")
+    elif args.command == "ingest-transcripts":
+        result = ingest_transcript_csv(args.csv_path, db_path)
+        print(
+            "Ingested transcripts: "
+            f"rows={result.rows_read}, events={result.events_upserted}, "
+            f"transcripts={result.transcripts_upserted}"
+        )
+    elif args.command == "ingest-prices":
+        result = ingest_price_history(args.ticker, args.start, args.end, db_path)
+        print(
+            "Ingested prices: "
+            f"ticker={result.ticker}, rows={result.rows_upserted}, "
+            f"start={result.start}, end={result.end}, provider={result.provider}"
+        )
+    elif args.command == "validate":
+        report = validate_stage1_data(db_path)
+        if not report.issues:
+            print("Validation passed: no issues found.")
+            return
+        for issue in report.issues:
+            print(f"{issue.severity.upper()} {issue.code}: {issue.message}")
+        raise SystemExit(0 if report.ok else 1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,49 @@
+project:
+  name: ai-earnings-callback
+  objective: >
+    Analyze earnings-call reports/transcripts, generate directional signals,
+    and evaluate those signals against 3-day abnormal stock returns.
+
+universe:
+  version: v1
+  name: nasdaq_100
+  source_url: https://en.wikipedia.org/wiki/Nasdaq-100
+  materialized_file: data/raw/nasdaq100_constituents.csv
+  description: >
+    Nasdaq-100 is the v1 universe because it is smaller and easier to work
+    with than the S&P 500 while still containing highly liquid, recruiter-
+    recognizable companies with strong earnings-call transcript coverage.
+  benchmark_ticker: QQQ
+
+data_sources:
+  transcripts:
+    v1_source: user_supplied_csv_plus_manual_transcript_exports
+    rationale: >
+      SEC EDGAR is reliable for 8-K earnings releases and exhibits, but it
+      does not consistently provide full earnings-call transcripts. For v1,
+      transcripts enter the system through CSV/manual export or later app
+      upload/paste. Seeking Alpha is the best free human-facing transcript
+      library to use manually; paid APIs can be added later if needed.
+  prices:
+    v1_source: yfinance
+    rationale: >
+      Free daily OHLCV data is sufficient for prototyping event windows,
+      QQQ-adjusted abnormal returns, and the recruiter demo.
+
+target:
+  name: three_day_abnormal_return
+  event_window: T0_close_to_T_plus_3_close
+  benchmark: QQQ
+  formula: stock_return - benchmark_return
+  default_neutral_band_bps: 50
+  label_policy: >
+    Bullish when abnormal return is greater than +50 bps, bearish when less
+    than -50 bps, neutral otherwise. This threshold is a v1 default and should
+    be tested in Stage 6.
+
+validation:
+  split_policy: chronological_walk_forward
+  no_random_train_test_split: true
+  leakage_rule: >
+    Features must only use transcript text and metadata available at or before
+    the time the signal is generated.

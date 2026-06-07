@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.pytest_tmp/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local project data
+data/
+*.duckdb
+*.duckdb.wal
+
+# Environment/secrets
+.env
+.env.*
+
