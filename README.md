@@ -57,6 +57,18 @@ Validate Stage 1 data:
 earnings-signal validate
 ```
 
+Compute Loughran-McDonald dictionary sentiment features:
+
+```bash
+earnings-signal compute-lm-sentiment
+```
+
+Inspect the most positive and most negative events:
+
+```bash
+earnings-signal inspect-lm-sentiment --limit 5
+```
+
 Clean and segment ingested transcripts:
 
 ```bash
@@ -101,3 +113,17 @@ earnings-signal --db data/stage2_review/stage2_review.duckdb review-stage2-trans
 ```
 
 This writes downloaded transcript text and the review report under ignored local `data/` paths.
+
+## Financial Sentiment Baselines
+
+Stage 3 writes dictionary-based baseline features into `model_features` using `feature_set = lm_dictionary_v1`.
+
+The code supports the official Loughran-McDonald Master Dictionary CSV at:
+
+```text
+data/raw/Loughran-McDonald_MasterDictionary_1993-2025.csv
+```
+
+If that file is not present, the command falls back to the small development seed lexicon at `config/loughran_mcdonald_seed.csv`.
+
+See `docs/stage3_sentiment_baselines.md` for details.

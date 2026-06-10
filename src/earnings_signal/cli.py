@@ -10,6 +10,10 @@ from earnings_signal.ingest_prices import ingest_price_history
 from earnings_signal.ingest_transcripts import ingest_transcript_csv
 from earnings_signal.preprocess_transcripts import preprocess_all_transcripts
 from earnings_signal.review_transcripts import run_stage2_review
+from earnings_signal.sentiment_baseline import (
+    compute_lm_sentiment_features,
+    inspect_lm_sentiment_distribution,
+)
 from earnings_signal.validation import validate_stage1_data
 
 
@@ -44,6 +48,31 @@ def main() -> None:
         default="config/stage2_review_sources.csv",
         help="CSV of transcript source URLs and event metadata.",
     )
+
+    sentiment = subparsers.add_parser(
+        "compute-lm-sentiment",
+        help="Compute Loughran-McDonald dictionary sentiment baseline features.",
+    )
+    sentiment.add_argument(
+        "--dictionary",
+        default=None,
+        help=(
+            "Optional path to the full Loughran-McDonald master dictionary CSV. "
+            "Defaults to data/raw/Loughran-McDonald_MasterDictionary_1993-2025.csv, "
+            "then falls back to config/loughran_mcdonald_seed.csv."
+        ),
+    )
+
+    inspect_sentiment = subparsers.add_parser(
+        "inspect-lm-sentiment",
+        help="Print most positive and most negative LM sentiment baseline events.",
+    )
+    inspect_sentiment.add_argument(
+        "--feature",
+        default="full_transcript.net_positive_rate",
+        help="Feature name to rank by.",
+    )
+    inspect_sentiment.add_argument("--limit", type=int, default=5, help="Rows per side.")
 
     subparsers.add_parser("validate", help="Run Stage 1 data validation checks.")
 
@@ -83,6 +112,31 @@ def main() -> None:
             f"sources={result.source_count}, reviewed={result.reviewed_count}, "
             f"passed={result.pass_count}, report={result.review_csv}"
         )
+    elif args.command == "compute-lm-sentiment":
+        result = compute_lm_sentiment_features(db_path=db_path, dictionary_path=args.dictionary)
+        print(
+            "Computed LM sentiment features: "
+            f"events={result.events_scored}, features={result.features_written}, "
+            f"lexicon={result.lexicon_path}, lexicon_words={result.lexicon_word_count}"
+        )
+    elif args.command == "inspect-lm-sentiment":
+        positive_rows, negative_rows = inspect_lm_sentiment_distribution(
+            db_path=db_path,
+            feature_name=args.feature,
+            limit=args.limit,
+        )
+        print(f"Most positive by {args.feature}:")
+        for row in positive_rows:
+            print(
+                f"{row.ticker} {row.earnings_date} {row.feature_value:.6f} "
+                f"{row.event_id}"
+            )
+        print(f"Most negative by {args.feature}:")
+        for row in negative_rows:
+            print(
+                f"{row.ticker} {row.earnings_date} {row.feature_value:.6f} "
+                f"{row.event_id}"
+            )
     elif args.command == "validate":
         report = validate_stage1_data(db_path)
         if not report.issues:

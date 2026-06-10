@@ -132,30 +132,30 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Add Loughran-McDonald dictionary scoring.
-- [ ] Compute positive, negative, uncertainty, litigious, strong modal, and weak modal word counts.
-- [ ] Normalize counts by transcript length.
-- [ ] Compute scores separately for:
+- [x] Add Loughran-McDonald dictionary scoring.
+- [x] Compute positive, negative, uncertainty, litigious, strong modal, and weak modal word counts.
+- [x] Normalize counts by transcript length.
+- [x] Compute scores separately for:
   - full transcript
   - prepared remarks
   - Q&A
   - analyst questions
   - management answers
-- [ ] Create baseline sentiment features.
-- [ ] Store all baseline features in the feature table.
-- [ ] Add a simple notebook or script to inspect sentiment distributions.
+- [x] Create baseline sentiment features.
+- [x] Store all baseline features in the feature table.
+- [x] Add a simple notebook or script to inspect sentiment distributions.
 
 ### Learning Goals
 
-- [ ] Learn why general sentiment dictionaries often fail on financial language.
-- [ ] Learn what the Loughran-McDonald word lists are.
-- [ ] Learn why simple baselines are important before using complex models.
-- [ ] Learn feature normalization and why document length matters.
+- [x] Learn why general sentiment dictionaries often fail on financial language.
+- [x] Learn what the Loughran-McDonald word lists are.
+- [x] Learn why simple baselines are important before using complex models.
+- [x] Learn feature normalization and why document length matters.
 
 ### Milestone
 
-- [ ] Every ingested transcript has dictionary-based financial sentiment features.
-- [ ] You can inspect the most positive and most negative calls according to the baseline.
+- [x] Every ingested transcript has dictionary-based financial sentiment features.
+- [x] You can inspect the most positive and most negative calls according to the baseline.
 
 ---
 
