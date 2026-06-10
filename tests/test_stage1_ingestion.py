@@ -27,6 +27,7 @@ def test_init_db_creates_stage1_tables(tmp_path: Path) -> None:
         "companies",
         "earnings_events",
         "transcripts",
+        "transcript_sections",
         "price_history",
         "model_features",
         "signal_outputs",
@@ -89,4 +90,3 @@ def test_validation_reports_missing_prices_as_warning(tmp_path: Path) -> None:
 
     assert report.ok
     assert any(issue.code == "missing_price_window" for issue in report.issues)
-

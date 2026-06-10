@@ -5,9 +5,11 @@ description = "Event-driven earnings call NLP signal research system."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "beautifulsoup4>=4.12.0",
     "duckdb>=1.0.0",
     "pandas>=2.2.0",
     "python-dateutil>=2.9.0",
+    "requests>=2.31.0",
     "yfinance>=0.2.40",
 ]
 
@@ -34,4 +36,3 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-

@@ -39,6 +39,19 @@ CREATE TABLE IF NOT EXISTS transcripts (
     text_sha256 VARCHAR NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS transcript_sections (
+    event_id VARCHAR NOT NULL,
+    section_type VARCHAR NOT NULL,
+    sequence INTEGER NOT NULL,
+    speaker VARCHAR,
+    text VARCHAR NOT NULL,
+    word_count INTEGER NOT NULL,
+    char_count INTEGER NOT NULL,
+    quality_flags VARCHAR,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id, section_type, sequence)
+);
+
 CREATE TABLE IF NOT EXISTS price_history (
     ticker VARCHAR NOT NULL,
     price_date DATE NOT NULL,
@@ -90,4 +103,3 @@ def connect(db_path: str | Path = DB_PATH) -> duckdb.DuckDBPyConnection:
 def init_db(db_path: str | Path = DB_PATH) -> None:
     with connect(db_path) as con:
         con.execute(SCHEMA_SQL)
-

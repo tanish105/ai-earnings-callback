@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-.pytest_tmp/
+.pytest_tmp*/
 .ruff_cache/
 
 # Virtual environments
@@ -18,4 +18,3 @@ data/
 # Environment/secrets
 .env
 .env.*
-

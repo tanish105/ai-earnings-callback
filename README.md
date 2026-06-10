@@ -57,6 +57,12 @@ Validate Stage 1 data:
 earnings-signal validate
 ```
 
+Clean and segment ingested transcripts:
+
+```bash
+earnings-signal preprocess-transcripts
+```
+
 ## Transcript CSV Format
 
 Required columns:
@@ -73,3 +79,25 @@ Optional columns:
 - `fiscal_quarter`
 - `transcript_available_at`
 - `source_url`
+
+## Transcript Preprocessing
+
+Stage 2 keeps raw transcript text in `transcripts` and writes cleaned, structured text to `transcript_sections`.
+
+The first preprocessing pass detects:
+
+- `prepared_remarks`
+- `q_and_a`
+- `management_remarks`
+- `analyst_question`
+- `management_answer`
+
+The parser is intentionally heuristic in v1. Real transcripts vary heavily by source, so `docs/stage2_manual_review.md` and `tests/fixtures/sample_earnings_transcript.txt` provide the first known-good review case.
+
+Run the 20-source Stage 2 review:
+
+```bash
+earnings-signal --db data/stage2_review/stage2_review.duckdb review-stage2-transcripts
+```
+
+This writes downloaded transcript text and the review report under ignored local `data/` paths.

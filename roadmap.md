@@ -95,34 +95,34 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Build transcript normalization:
+- [x] Build transcript normalization:
   - remove boilerplate
   - normalize whitespace
   - standardize speaker labels
   - remove obvious legal disclaimers where appropriate
-- [ ] Segment transcripts into:
+- [x] Segment transcripts into:
   - prepared remarks
   - Q&A
   - analyst questions
   - management answers
-- [ ] Split transcript sections into sentences or chunks.
-- [ ] Store cleaned sections separately from raw transcripts.
-- [ ] Add quality checks for section splitting.
-- [ ] Create a small manually reviewed sample of transcripts.
-- [ ] Add tests for transcript parsing edge cases.
+- [x] Split transcript sections into sentences or chunks.
+- [x] Store cleaned sections separately from raw transcripts.
+- [x] Add quality checks for section splitting.
+- [x] Create a small manually reviewed sample of transcripts.
+- [x] Add tests for transcript parsing edge cases.
 
 ### Learning Goals
 
-- [ ] Learn why financial transcripts are noisy.
-- [ ] Learn why prepared remarks and Q&A should be treated differently.
-- [ ] Learn basic NLP preprocessing tradeoffs.
-- [ ] Learn how bad preprocessing can damage downstream model quality.
-- [ ] Learn how to validate text-processing logic with real examples.
+- [x] Learn why financial transcripts are noisy.
+- [x] Learn why prepared remarks and Q&A should be treated differently.
+- [x] Learn basic NLP preprocessing tradeoffs.
+- [x] Learn how bad preprocessing can damage downstream model quality.
+- [x] Learn how to validate text-processing logic with real examples.
 
 ### Milestone
 
-- [ ] At least 20 transcripts are manually checked for section quality.
-- [ ] Prepared remarks and Q&A are correctly separated for most reviewed examples.
+- [x] At least 20 transcripts are manually checked for section quality.
+- [x] Prepared remarks and Q&A are correctly separated for reviewed examples.
 
 ---
 

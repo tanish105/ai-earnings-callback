@@ -8,6 +8,8 @@ from earnings_signal.config import DB_PATH
 from earnings_signal.db import init_db
 from earnings_signal.ingest_prices import ingest_price_history
 from earnings_signal.ingest_transcripts import ingest_transcript_csv
+from earnings_signal.preprocess_transcripts import preprocess_all_transcripts
+from earnings_signal.review_transcripts import run_stage2_review
 from earnings_signal.validation import validate_stage1_data
 
 
@@ -27,6 +29,21 @@ def main() -> None:
     prices.add_argument("ticker", help="Ticker symbol.")
     prices.add_argument("--start", required=True, help="Start date, inclusive. Example: 2024-01-01")
     prices.add_argument("--end", required=True, help="End date, exclusive. Example: 2024-12-31")
+
+    subparsers.add_parser(
+        "preprocess-transcripts",
+        help="Clean and segment raw transcripts into transcript_sections.",
+    )
+
+    stage2_review = subparsers.add_parser(
+        "review-stage2-transcripts",
+        help="Fetch 20 real transcript review sources and generate a Stage 2 quality report.",
+    )
+    stage2_review.add_argument(
+        "--sources",
+        default="config/stage2_review_sources.csv",
+        help="CSV of transcript source URLs and event metadata.",
+    )
 
     subparsers.add_parser("validate", help="Run Stage 1 data validation checks.")
 
@@ -49,6 +66,22 @@ def main() -> None:
             "Ingested prices: "
             f"ticker={result.ticker}, rows={result.rows_upserted}, "
             f"start={result.start}, end={result.end}, provider={result.provider}"
+        )
+    elif args.command == "preprocess-transcripts":
+        result = preprocess_all_transcripts(db_path)
+        print(
+            "Preprocessed transcripts: "
+            f"transcripts={result.transcripts_processed}, sections={result.sections_written}, "
+            f"warnings={len(result.warnings)}"
+        )
+        for warning in result.warnings:
+            print(f"WARNING {warning}")
+    elif args.command == "review-stage2-transcripts":
+        result = run_stage2_review(db_path=db_path, sources_path=args.sources)
+        print(
+            "Stage 2 transcript review completed: "
+            f"sources={result.source_count}, reviewed={result.reviewed_count}, "
+            f"passed={result.pass_count}, report={result.review_csv}"
         )
     elif args.command == "validate":
         report = validate_stage1_data(db_path)
