@@ -15,6 +15,10 @@ data/
 *.duckdb
 *.duckdb.wal
 
+# Local model/cache artifacts
+.cache/
+models/
+
 # Environment/secrets
 .env
 .env.*

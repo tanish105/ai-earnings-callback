@@ -75,6 +75,22 @@ CREATE TABLE IF NOT EXISTS model_features (
     PRIMARY KEY (event_id, feature_set, feature_name)
 );
 
+CREATE TABLE IF NOT EXISTS finbert_chunk_scores (
+    event_id VARCHAR NOT NULL,
+    section_type VARCHAR NOT NULL,
+    section_sequence INTEGER NOT NULL,
+    chunk_index INTEGER NOT NULL,
+    model_name VARCHAR NOT NULL,
+    positive_score DOUBLE NOT NULL,
+    negative_score DOUBLE NOT NULL,
+    neutral_score DOUBLE NOT NULL,
+    sentiment_score DOUBLE NOT NULL,
+    word_count INTEGER NOT NULL,
+    chunk_text VARCHAR,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id, section_type, section_sequence, chunk_index, model_name)
+);
+
 CREATE TABLE IF NOT EXISTS signal_outputs (
     event_id VARCHAR PRIMARY KEY,
     model_name VARCHAR NOT NULL,
@@ -103,3 +119,13 @@ def connect(db_path: str | Path = DB_PATH) -> duckdb.DuckDBPyConnection:
 def init_db(db_path: str | Path = DB_PATH) -> None:
     with connect(db_path) as con:
         con.execute(SCHEMA_SQL)
+        _apply_migrations(con)
+
+
+def _apply_migrations(con: duckdb.DuckDBPyConnection) -> None:
+    columns = {
+        row[1]
+        for row in con.execute("PRAGMA table_info('finbert_chunk_scores')").fetchall()
+    }
+    if "chunk_text" not in columns:
+        con.execute("ALTER TABLE finbert_chunk_scores ADD COLUMN chunk_text VARCHAR")

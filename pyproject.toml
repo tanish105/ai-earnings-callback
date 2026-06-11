@@ -18,6 +18,10 @@ dev = [
     "pytest>=8.0.0",
     "ruff>=0.5.0",
 ]
+finbert = [
+    "torch>=2.3.0",
+    "transformers>=4.45.0",
+]
 
 [project.scripts]
 earnings-signal = "earnings_signal.cli:main"

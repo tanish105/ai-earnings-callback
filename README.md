@@ -69,6 +69,25 @@ Inspect the most positive and most negative events:
 earnings-signal inspect-lm-sentiment --limit 5
 ```
 
+Compute FinBERT transformer sentiment features:
+
+```bash
+pip install -e ".[finbert]"
+earnings-signal compute-finbert-sentiment
+```
+
+Compare dictionary sentiment against FinBERT sentiment:
+
+```bash
+earnings-signal compare-sentiment-baselines --limit 10
+```
+
+Show the strongest positive and negative FinBERT excerpts for a scored event:
+
+```bash
+earnings-signal show-finbert-evidence --ticker AMZN --limit 3 --backfill-text
+```
+
 Clean and segment ingested transcripts:
 
 ```bash
@@ -127,3 +146,12 @@ data/raw/Loughran-McDonald_MasterDictionary_1993-2025.csv
 If that file is not present, the command falls back to the small development seed lexicon at `config/loughran_mcdonald_seed.csv`.
 
 See `docs/stage3_sentiment_baselines.md` for details.
+
+## FinBERT Sentiment
+
+Stage 4 writes transformer sentiment features into `model_features` using `feature_set = finbert_v1`.
+
+It also stores chunk-level probabilities in `finbert_chunk_scores`.
+The `show-finbert-evidence` command uses those chunk scores to print the transcript excerpts that most strongly drove positive and negative FinBERT sentiment.
+
+FinBERT dependencies are optional because model inference requires larger packages and model weights. See `docs/stage4_finbert_sentiment.md`.

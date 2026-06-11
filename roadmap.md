@@ -165,10 +165,10 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Load a financial sentiment model such as FinBERT.
-- [ ] Run sentiment analysis on transcript chunks.
-- [ ] Aggregate FinBERT scores by transcript section.
-- [ ] Compute features such as:
+- [x] Load a financial sentiment model such as FinBERT.
+- [x] Run sentiment analysis on transcript chunks.
+- [x] Aggregate FinBERT scores by transcript section.
+- [x] Compute features such as:
   - average positive probability
   - average negative probability
   - average neutral probability
@@ -176,21 +176,21 @@ The final demo should show both:
   - prepared remarks positivity
   - prepared-vs-Q&A sentiment gap
   - sentiment volatility across chunks
-- [ ] Save model version and inference timestamp with generated features.
-- [ ] Add batching so inference does not become painfully slow.
-- [ ] Compare FinBERT output against dictionary sentiment on sample calls.
+- [x] Save model version and inference timestamp with generated features.
+- [x] Add batching so inference does not become painfully slow.
+- [x] Compare FinBERT output against dictionary sentiment on sample calls.
 
 ### Learning Goals
 
-- [ ] Learn how transformer-based NLP inference works.
-- [ ] Learn why financial-domain models outperform general sentiment models for this task.
-- [ ] Learn batching and performance considerations for ML inference.
-- [ ] Learn how to aggregate sentence-level or chunk-level predictions into event-level features.
+- [x] Learn how transformer-based NLP inference works.
+- [x] Learn why financial-domain models outperform general sentiment models for this task.
+- [x] Learn batching and performance considerations for ML inference.
+- [x] Learn how to aggregate sentence-level or chunk-level predictions into event-level features.
 
 ### Milestone
 
-- [ ] Every transcript has FinBERT-derived sentiment features.
-- [ ] You can show transcript excerpts that explain why a call was scored bullish or bearish.
+- [x] Every transcript has FinBERT-derived sentiment features.
+- [x] You can show transcript excerpts that explain why a call was scored bullish or bearish.
 
 ---
 
