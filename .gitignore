@@ -2,9 +2,15 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
+build/
+dist/
 .pytest_cache/
 .pytest_tmp*/
 .ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
 
 # Virtual environments
 .venv/
@@ -22,3 +28,9 @@ models/
 # Environment/secrets
 .env
 .env.*
+!.env.example
+
+# Logs and local OS/editor noise
+*.log
+.DS_Store
+Thumbs.db

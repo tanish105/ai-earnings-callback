@@ -88,6 +88,18 @@ Show the strongest positive and negative FinBERT excerpts for a scored event:
 earnings-signal show-finbert-evidence --ticker AMZN --limit 3 --backfill-text
 ```
 
+Compute topic and keyword features:
+
+```bash
+earnings-signal compute-topic-keywords
+```
+
+Inspect top events for a topic:
+
+```bash
+earnings-signal inspect-topic-features --topic ai --limit 5
+```
+
 Clean and segment ingested transcripts:
 
 ```bash
@@ -155,3 +167,11 @@ It also stores chunk-level probabilities in `finbert_chunk_scores`.
 The `show-finbert-evidence` command uses those chunk scores to print the transcript excerpts that most strongly drove positive and negative FinBERT sentiment.
 
 FinBERT dependencies are optional because model inference requires larger packages and model weights. See `docs/stage4_finbert_sentiment.md`.
+
+## Topic and Keyword Features
+
+Stage 5 writes deterministic finance topic features into `model_features` using `feature_set = keyword_topics_v1`.
+
+It also stores detailed keyword hits in `keyword_topic_hits`.
+
+See `docs/stage5_topic_keywords.md`.

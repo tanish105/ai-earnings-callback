@@ -19,12 +19,21 @@ QA_HEADING_RE = re.compile(
 )
 QA_BOUNDARY_RE = re.compile(
     r"\b((move|moving|moved)\s+(over|on)\s+to|go\s+to|get\s+in\s+some|start\s+with)\s+"
-    r"(investor|analyst)\s+(questions|q\s*&\s*a)\b",
+    r"(investor|analyst)\s+(questions|q\s*&\s*a)\b"
+    r"|will\s+now\s+take\s+your\s+questions\b"
+    r"|your\s+first\s+question\s+comes\s+from\b"
+    r"|our\s+first\s+question\s+comes\s+from\b",
     re.IGNORECASE,
 )
 OPERATOR_INSTRUCTIONS_RE = re.compile(r"\[\s*operator instructions\s*\]", re.IGNORECASE)
 SPEAKER_RE = re.compile(
     r"^\s*(?P<name>[A-Z][A-Za-z .,'-]{1,80})\s+(?:--|-|:)\s+(?P<title>[A-Za-z0-9 &.,'/-]{2,120})\s*$"
+)
+INLINE_SPEAKER_RE = re.compile(
+    r"^\s*(?P<name>[A-Z][A-Za-z .'-]{1,80})"
+    r"(?:,\s*(?P<title>[A-Za-z0-9 &.,'/-]{2,120}))?"
+    r"(?:\s*\((?P<firm>[A-Za-z0-9 &.,'/-]{2,120})\))?"
+    r":\s*(?P<text>.+)$"
 )
 SENTENCE_BOUNDARY_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 
@@ -348,6 +357,17 @@ def _speaker_blocks(section_text: str) -> list[tuple[str, str, str]]:
             current_speaker = match.group("name").strip()
             current_title = match.group("title").strip()
             current_lines = []
+            pending_speaker = None
+            idx += 1
+            continue
+
+        inline_match = INLINE_SPEAKER_RE.match(line)
+        if inline_match and _looks_like_speaker_name(inline_match.group("name").strip()):
+            if current_speaker and current_lines:
+                blocks.append((current_speaker, current_title or "", " ".join(current_lines).strip()))
+            current_speaker = inline_match.group("name").strip()
+            current_title = (inline_match.group("title") or inline_match.group("firm") or "").strip()
+            current_lines = [inline_match.group("text").strip()]
             pending_speaker = None
             idx += 1
             continue

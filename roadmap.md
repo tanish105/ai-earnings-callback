@@ -200,7 +200,7 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Add keyword feature counts for important finance terms:
+- [x] Add keyword feature counts for important finance terms:
   - guidance
   - headwinds
   - demand
@@ -211,26 +211,40 @@ The final demo should show both:
   - cost pressure
   - AI
   - macro
-- [ ] Compute keyword counts by transcript section.
-- [ ] Add topic extraction with a lightweight approach first.
-- [ ] Optionally add BERTopic after the baseline topic features work.
-- [ ] Compute sentiment by topic where feasible.
-- [ ] Add previous-quarter comparison features:
+- [x] Compute keyword counts by transcript section.
+- [x] Add topic extraction with a lightweight approach first.
+- [x] Defer BERTopic until after the MVP so the first version keeps stable, explainable topic features.
+- [x] Compute sentiment by topic where feasible.
+- [x] Add previous-quarter comparison features:
   - sentiment change
   - keyword frequency change
   - topic emphasis change
 
 ### Learning Goals
 
-- [ ] Learn the difference between sentiment and topic modeling.
-- [ ] Learn why topic-level sentiment can be more useful than transcript-level sentiment.
-- [ ] Learn how unsupervised topic models can be unstable.
-- [ ] Learn why simpler keyword features can be strong baselines.
+- [x] Learn the difference between sentiment and topic modeling.
+- [x] Learn why topic-level sentiment can be more useful than transcript-level sentiment.
+- [x] Learn how unsupervised topic models can be unstable.
+- [x] Learn why simpler keyword features can be strong baselines.
 
 ### Milestone
 
-- [ ] Each earnings event has topic or keyword features.
-- [ ] You can explain what themes drove a signal for a specific company.
+- [x] Each earnings event has topic or keyword features.
+- [x] You can explain what themes drove a signal for a specific company.
+
+### Post-MVP Enhancement: BERTopic Research Layer
+
+- [ ] Add BERTopic after the MVP is working end to end.
+- [ ] Use BERTopic to discover emerging themes that were not manually defined in the keyword taxonomy.
+- [ ] Compare BERTopic-discovered topics against the existing deterministic keyword topics.
+- [ ] Measure whether BERTopic features improve model performance in an ablation study:
+  - baseline sentiment features only
+  - baseline sentiment + keyword topic features
+  - baseline sentiment + keyword topic features + BERTopic features
+- [ ] Freeze and version BERTopic topic mappings before using them in backtests, so topic meanings do not shift across runs.
+- [ ] Document whether BERTopic added predictive value or mainly served as an exploratory analysis tool.
+
+**Why this comes later:** the MVP needs stable finance-specific features that are easy to explain and safe to backtest. BERTopic is more technically impressive, but because it discovers topics dynamically, it can be noisier and less stable until we have enough historical transcripts and a full validation pipeline.
 
 ---
 
@@ -240,30 +254,30 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Calculate stock return from event close to T+3 close.
-- [ ] Calculate market return over the same window.
-- [ ] Compute abnormal return:
+- [x] Calculate stock return from event close to T+3 close.
+- [x] Calculate market return over the same window.
+- [x] Compute abnormal return:
   - stock return minus market return
 - [ ] Optionally compute sector-adjusted abnormal return.
-- [ ] Create target labels:
+- [x] Create target labels:
   - bullish if abnormal return is meaningfully positive
   - bearish if abnormal return is meaningfully negative
   - neutral if abnormal return is close to zero
-- [ ] Handle weekends, holidays, and missing trading days.
-- [ ] Store target construction parameters.
-- [ ] Add checks to avoid using future data in model features.
+- [x] Handle weekends, holidays, and missing trading days.
+- [x] Store target construction parameters.
+- [x] Add checks to avoid using future data in model features.
 
 ### Learning Goals
 
-- [ ] Learn why abnormal return matters more than raw return.
-- [ ] Learn how trading calendars affect financial data.
-- [ ] Learn why label definition can change model behavior.
-- [ ] Learn how target leakage can accidentally enter financial ML systems.
+- [x] Learn why abnormal return matters more than raw return.
+- [x] Learn how trading calendars affect financial data.
+- [x] Learn why label definition can change model behavior.
+- [x] Learn how target leakage can accidentally enter financial ML systems.
 
 ### Milestone
 
-- [ ] Every historical event has a 3-day abnormal return label where price data is available.
-- [ ] You can explain exactly how the target variable is calculated.
+- [x] Every historical event has a 3-day abnormal return label where price data is available.
+- [x] You can explain exactly how the target variable is calculated.
 
 ---
 
@@ -273,36 +287,39 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Create a baseline rule-based signal.
-- [ ] Train logistic regression as the first ML model.
-- [ ] Train a tree-based model such as XGBoost or LightGBM if useful.
-- [ ] Use chronological train/test splits.
-- [ ] Add walk-forward validation.
-- [ ] Evaluate:
+- [x] Create a baseline rule-based signal.
+- [x] Train logistic regression as the first ML model.
+- [x] Train a tree-based model such as XGBoost or LightGBM if useful.
+- [x] Use chronological train/test splits.
+- [x] Add walk-forward validation.
+  - minimum training events: 75
+  - step size: 20
+  - retraining style: fixed event count
+- [x] Evaluate:
   - directional hit rate
   - precision and recall
   - information coefficient
   - average abnormal return by signal bucket
   - confusion matrix
-- [ ] Run ablation studies:
+- [x] Run ablation studies:
   - dictionary features only
   - FinBERT features only
   - topic features only
   - all features
-- [ ] Save trained model artifacts and feature metadata.
+- [x] Save trained model artifacts and feature metadata.
 
 ### Learning Goals
 
-- [ ] Learn why random train/test splits are dangerous for financial time series.
-- [ ] Learn walk-forward validation.
-- [ ] Learn how to compare models against baselines.
-- [ ] Learn why a model can have decent classification accuracy but poor trading value.
-- [ ] Learn how to interpret information coefficient.
+- [x] Learn why random train/test splits are dangerous for financial time series.
+- [x] Learn walk-forward validation.
+- [x] Learn how to compare models against baselines.
+- [x] Learn why a model can have decent classification accuracy but poor trading value.
+- [x] Learn how to interpret information coefficient.
 
 ### Milestone
 
-- [ ] You have a model that generates bullish, bearish, or neutral signals on unseen historical events.
-- [ ] You have baseline comparisons and ablation results.
+- [x] You have a model that generates bullish, bearish, or neutral signals on unseen historical events.
+- [x] You have baseline comparisons and ablation results.
 
 ---
 
@@ -312,15 +329,15 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Convert signals into hypothetical trades.
-- [ ] Define position rules:
+- [x] Convert signals into hypothetical trades.
+- [x] Define position rules:
   - long bullish events
   - short or avoid bearish events
   - skip neutral events
-- [ ] Add holding period of 3 trading days.
-- [ ] Add simple transaction cost assumptions.
-- [ ] Avoid overlapping position mistakes.
-- [ ] Compute:
+- [x] Add holding period of 3 trading days.
+- [x] Add simple transaction cost assumptions.
+- [x] Avoid overlapping position mistakes.
+- [x] Compute:
   - cumulative return
   - Sharpe ratio
   - max drawdown
@@ -328,20 +345,20 @@ The final demo should show both:
   - average win
   - average loss
   - turnover
-- [ ] Compare against random and naive strategies.
-- [ ] Stress test by removing top outlier trades.
+- [x] Compare against random and naive strategies.
+- [x] Stress test by removing top outlier trades.
 
 ### Learning Goals
 
-- [ ] Learn the difference between prediction metrics and trading metrics.
-- [ ] Learn why transaction costs matter.
-- [ ] Learn how outliers can make a weak strategy look strong.
-- [ ] Learn the difference between a signal and a portfolio strategy.
+- [x] Learn the difference between prediction metrics and trading metrics.
+- [x] Learn why transaction costs matter.
+- [x] Learn how outliers can make a weak strategy look strong.
+- [x] Learn the difference between a signal and a portfolio strategy.
 
 ### Milestone
 
-- [ ] You can show whether the signal had any historical trading value.
-- [ ] You can honestly explain where it worked and where it failed.
+- [x] You can show whether the signal had any historical trading value.
+- [x] You can honestly explain where it worked and where it failed.
 
 ---
 
@@ -351,20 +368,20 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Build an upload or paste-text workflow for earnings-call reports/transcripts.
-- [ ] Let the user enter required event metadata:
+- [x] Build an upload or paste-text workflow for earnings-call reports/transcripts.
+- [x] Let the user enter required event metadata:
   - ticker
   - company name
   - earnings date
   - report or transcript source
-- [ ] Validate submitted text and metadata.
-- [ ] Save user-submitted events to the database.
-- [ ] Ingest the submitted transcript text.
-- [ ] Run the same cleaning, feature, and model pipeline used in historical mode.
-- [ ] Generate a live signal.
-- [ ] Mark the signal as pending outcome.
-- [ ] Schedule outcome evaluation after 3 trading days.
-- [ ] Add status fields:
+- [x] Validate submitted text and metadata.
+- [x] Save user-submitted events to the database.
+- [x] Ingest the submitted transcript text.
+- [x] Run the same cleaning, feature, and model pipeline used in historical mode.
+- [x] Generate a live signal.
+- [x] Mark the signal as pending outcome.
+- [x] Schedule outcome evaluation after 3 trading days.
+- [x] Add status fields:
   - submitted
   - transcript available
   - processed
@@ -372,20 +389,21 @@ The final demo should show both:
   - waiting for outcome
   - outcome evaluated
   - failed
-- [ ] Add error handling and retry logic.
-- [ ] Add logs for each pipeline step.
+- [ ] Add retry handling for transient live-pipeline failures.
+- [x] Add error handling for live-pipeline failures.
+- [x] Add logs for each pipeline step.
 
 ### Learning Goals
 
-- [ ] Learn request-driven ML pipeline design.
-- [ ] Learn the difference between historical batch processing and user-triggered live analysis.
-- [ ] Learn validation, idempotency, retries, and failure states.
-- [ ] Learn why production systems need observability, not just model code.
+- [x] Learn request-driven ML pipeline design.
+- [x] Learn the difference between historical batch processing and user-triggered live analysis.
+- [x] Learn validation, idempotency, retries, and failure states.
+- [x] Learn why production systems need observability, not just model code.
 
 ### Milestone
 
-- [ ] A user-submitted transcript can be processed, scored, and stored without manual backend intervention.
-- [ ] The system can show pending submitted signals whose outcomes are not known yet.
+- [x] A user-submitted transcript can be processed, scored, and stored without manual backend intervention.
+- [x] The system can show pending submitted signals whose outcomes are not known yet.
 
 ---
 
@@ -395,10 +413,10 @@ The final demo should show both:
 
 ### Build Tasks
 
-- [ ] Build a replay runner for historical earnings events.
-- [ ] Let the user select a company and earnings date.
-- [ ] Simulate the event arriving in real time.
-- [ ] Stream pipeline progress step by step:
+- [x] Build a replay runner for historical earnings events.
+- [x] Let the user select a company and earnings date.
+- [x] Simulate the event arriving in real time.
+- [x] Stream pipeline progress step by step:
   - event detected
   - transcript ingested
   - transcript cleaned
@@ -406,18 +424,18 @@ The final demo should show both:
   - topics extracted
   - signal generated
   - outcome revealed
-- [ ] Use the same pipeline functions as the live system.
-- [ ] Clearly label replayed events as replay mode.
+- [x] Use the same pipeline functions as the live system.
+- [x] Clearly label replayed events as replay mode.
 
 ### Learning Goals
 
-- [ ] Learn how to design demos that are reliable.
-- [ ] Learn why replay systems are useful for event-driven products.
-- [ ] Learn how to separate real-time processing logic from demo presentation logic.
+- [x] Learn how to design demos that are reliable.
+- [x] Learn why replay systems are useful for event-driven products.
+- [x] Learn how to separate real-time processing logic from demo presentation logic.
 
 ### Milestone
 
-- [ ] You can demo the full product in under 5 minutes without depending on current market events.
+- [x] You can demo the full product in under 5 minutes without depending on current market events.
 
 ---
 

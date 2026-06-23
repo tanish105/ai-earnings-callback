@@ -91,6 +91,17 @@ CREATE TABLE IF NOT EXISTS finbert_chunk_scores (
     PRIMARY KEY (event_id, section_type, section_sequence, chunk_index, model_name)
 );
 
+CREATE TABLE IF NOT EXISTS keyword_topic_hits (
+    event_id VARCHAR NOT NULL,
+    section_group VARCHAR NOT NULL,
+    topic VARCHAR NOT NULL,
+    keyword VARCHAR NOT NULL,
+    keyword_count INTEGER NOT NULL,
+    keyword_rate DOUBLE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id, section_group, topic, keyword)
+);
+
 CREATE TABLE IF NOT EXISTS signal_outputs (
     event_id VARCHAR PRIMARY KEY,
     model_name VARCHAR NOT NULL,
@@ -102,11 +113,49 @@ CREATE TABLE IF NOT EXISTS signal_outputs (
 CREATE TABLE IF NOT EXISTS realized_outcomes (
     event_id VARCHAR PRIMARY KEY,
     target_window VARCHAR NOT NULL,
+    benchmark_ticker VARCHAR,
+    event_price_date DATE,
+    outcome_price_date DATE,
+    stock_start_price DOUBLE,
+    stock_end_price DOUBLE,
+    benchmark_start_price DOUBLE,
+    benchmark_end_price DOUBLE,
     stock_return DOUBLE,
     market_return DOUBLE,
     abnormal_return DOUBLE,
     label VARCHAR,
+    label_threshold DOUBLE,
+    price_provider VARCHAR,
     evaluated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS pipeline_status (
+    event_id VARCHAR PRIMARY KEY,
+    status VARCHAR NOT NULL,
+    last_step VARCHAR,
+    error_message VARCHAR,
+    submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    outcome_check_after DATE
+);
+
+CREATE TABLE IF NOT EXISTS pipeline_step_logs (
+    event_id VARCHAR NOT NULL,
+    step_name VARCHAR NOT NULL,
+    status VARCHAR NOT NULL,
+    message VARCHAR,
+    logged_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS replay_runs (
+    replay_run_id VARCHAR PRIMARY KEY,
+    source_event_id VARCHAR NOT NULL,
+    replay_event_id VARCHAR NOT NULL,
+    ticker VARCHAR NOT NULL,
+    earnings_date DATE NOT NULL,
+    status VARCHAR NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP
 );
 """
 
@@ -129,3 +178,61 @@ def _apply_migrations(con: duckdb.DuckDBPyConnection) -> None:
     }
     if "chunk_text" not in columns:
         con.execute("ALTER TABLE finbert_chunk_scores ADD COLUMN chunk_text VARCHAR")
+
+    outcome_columns = {
+        row[1]
+        for row in con.execute("PRAGMA table_info('realized_outcomes')").fetchall()
+    }
+    migrations = {
+        "benchmark_ticker": "ALTER TABLE realized_outcomes ADD COLUMN benchmark_ticker VARCHAR",
+        "event_price_date": "ALTER TABLE realized_outcomes ADD COLUMN event_price_date DATE",
+        "outcome_price_date": "ALTER TABLE realized_outcomes ADD COLUMN outcome_price_date DATE",
+        "stock_start_price": "ALTER TABLE realized_outcomes ADD COLUMN stock_start_price DOUBLE",
+        "stock_end_price": "ALTER TABLE realized_outcomes ADD COLUMN stock_end_price DOUBLE",
+        "benchmark_start_price": "ALTER TABLE realized_outcomes ADD COLUMN benchmark_start_price DOUBLE",
+        "benchmark_end_price": "ALTER TABLE realized_outcomes ADD COLUMN benchmark_end_price DOUBLE",
+        "label_threshold": "ALTER TABLE realized_outcomes ADD COLUMN label_threshold DOUBLE",
+        "price_provider": "ALTER TABLE realized_outcomes ADD COLUMN price_provider VARCHAR",
+    }
+    for column, statement in migrations.items():
+        if column not in outcome_columns:
+            con.execute(statement)
+
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pipeline_status (
+            event_id VARCHAR PRIMARY KEY,
+            status VARCHAR NOT NULL,
+            last_step VARCHAR,
+            error_message VARCHAR,
+            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            outcome_check_after DATE
+        )
+        """
+    )
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pipeline_step_logs (
+            event_id VARCHAR NOT NULL,
+            step_name VARCHAR NOT NULL,
+            status VARCHAR NOT NULL,
+            message VARCHAR,
+            logged_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS replay_runs (
+            replay_run_id VARCHAR PRIMARY KEY,
+            source_event_id VARCHAR NOT NULL,
+            replay_event_id VARCHAR NOT NULL,
+            ticker VARCHAR NOT NULL,
+            earnings_date DATE NOT NULL,
+            status VARCHAR NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            completed_at TIMESTAMP
+        )
+        """
+    )

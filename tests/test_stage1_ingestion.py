@@ -29,9 +29,14 @@ def test_init_db_creates_stage1_tables(tmp_path: Path) -> None:
         "transcripts",
         "transcript_sections",
         "price_history",
+        "keyword_topic_hits",
         "model_features",
+        "finbert_chunk_scores",
         "signal_outputs",
         "realized_outcomes",
+        "pipeline_status",
+        "pipeline_step_logs",
+        "replay_runs",
     }.issubset(tables)
 
 
