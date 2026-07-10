@@ -16,6 +16,9 @@ from earnings_signal.live_pipeline import (
     submit_transcript_file,
     submit_transcript_text,
 )
+from earnings_signal.modeling import train_logistic_regression
+
+from test_stage7_modeling import _seed_modeling_fixture
 
 
 def test_submit_transcript_text_can_save_without_running_pipeline(tmp_path: Path) -> None:
@@ -144,6 +147,68 @@ def test_process_submitted_event_after_saved_submission(tmp_path: Path) -> None:
 
     assert processed.status == STATUS_WAITING_FOR_OUTCOME
     assert processed.signal in {"bullish", "bearish", "neutral"}
+
+
+def test_process_submitted_event_writes_trained_model_signal_when_artifact_exists(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "test.duckdb"
+    artifact_dir = tmp_path / "artifacts"
+
+    result = submit_transcript_text(
+        transcript_text=_sample_transcript(),
+        ticker="ORCL",
+        company_name="Oracle Corporation",
+        earnings_date="2024-02-10",
+        db_path=db_path,
+        run_pipeline=True,
+    )
+
+    _seed_modeling_fixture(db_path, event_count=12)
+    train_logistic_regression(db_path=db_path, feature_group="all", artifact_dir=artifact_dir)
+
+    reprocessed = process_submitted_event(
+        event_id=result.event_id,
+        db_path=db_path,
+        trained_model_artifact_dir=artifact_dir,
+        trained_model_name="logistic_regression_v1",
+        trained_model_feature_group="all",
+    )
+
+    assert reprocessed.status == STATUS_WAITING_FOR_OUTCOME
+
+    with duckdb.connect(str(db_path)) as con:
+        rows = con.execute(
+            "SELECT model_name FROM signal_outputs WHERE event_id = ?",
+            [result.event_id],
+        ).fetchall()
+
+    model_names = {row[0] for row in rows}
+    assert "live_rule_baseline_v1" in model_names
+    assert "logistic_regression_v1_all" in model_names
+
+
+def test_process_submitted_event_skips_trained_model_when_no_artifact_present(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "test.duckdb"
+
+    result = submit_transcript_text(
+        transcript_text=_sample_transcript(),
+        ticker="CRM",
+        company_name="Salesforce Inc.",
+        earnings_date="2024-02-12",
+        db_path=db_path,
+        run_pipeline=True,
+    )
+
+    with duckdb.connect(str(db_path)) as con:
+        rows = con.execute(
+            "SELECT model_name FROM signal_outputs WHERE event_id = ?",
+            [result.event_id],
+        ).fetchall()
+
+    assert {row[0] for row in rows} == {"live_rule_baseline_v1"}
 
 
 def test_evaluate_pending_outcomes_marks_submitted_event_evaluated_when_prices_exist(

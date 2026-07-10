@@ -443,6 +443,9 @@ The final demo should show both:
 
 **Goal:** Build the working product interface around the research and live pipeline.
 
+**Detailed working PRD for Stages 11-13 (with concrete design decisions, function signatures, and
+known bugs to fix first):** `docs/PRD.md`
+
 ### Build Tasks
 
 - [ ] Create a backend API for:

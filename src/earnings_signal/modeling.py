@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import pickle
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,16 @@ class EventSignal:
     signal: str
     confidence: float
     score: float
+    feature_coverage: float = 1.0
+
+
+@dataclass(frozen=True)
+class ModelArtifact:
+    model_name: str
+    feature_group: str
+    feature_columns: list[str]
+    pipeline: Any
+    metrics: dict[str, Any]
 
 
 def load_modeling_dataset(
@@ -466,6 +477,104 @@ def score_event_with_rule_baseline(
         signal=signal,
         confidence=confidence,
         score=score,
+    )
+
+
+@lru_cache(maxsize=None)
+def load_model_artifact(
+    artifact_dir: str | Path,
+    model_name: str,
+    feature_group: str,
+) -> ModelArtifact:
+    artifact_dir = Path(artifact_dir)
+    artifact_path = artifact_dir / f"{model_name}_{feature_group}.pkl"
+    metadata_path = artifact_dir / f"{model_name}_{feature_group}.json"
+    if not artifact_path.exists() or not metadata_path.exists():
+        raise FileNotFoundError(
+            f"No saved model artifact for model_name={model_name} feature_group={feature_group} "
+            f"in {artifact_dir}"
+        )
+    with artifact_path.open("rb") as file:
+        pipeline = pickle.load(file)
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    return ModelArtifact(
+        model_name=model_name,
+        feature_group=feature_group,
+        feature_columns=list(metadata["feature_columns"]),
+        pipeline=pipeline,
+        metrics=metadata["metrics"],
+    )
+
+
+def score_event_with_trained_model(
+    event_id: str,
+    db_path: str | Path | None = None,
+    artifact_dir: str | Path = "models",
+    model_name: str = "logistic_regression_v1",
+    feature_group: str = "all",
+    write_signal: bool = True,
+) -> EventSignal:
+    artifact = load_model_artifact(Path(artifact_dir), model_name, feature_group)
+    output_model_name = f"{model_name}_{feature_group}"
+
+    init_db(db_path) if db_path else init_db()
+    con = connect(db_path) if db_path else connect()
+    with con:
+        rows = con.execute(
+            """
+            SELECT feature_set || ':' || feature_name AS feature_key, feature_value
+            FROM model_features
+            WHERE event_id = ? AND feature_value IS NOT NULL
+            """,
+            [event_id],
+        ).fetchall()
+        if not rows:
+            raise ValueError(f"No model features found for event_id={event_id}")
+
+        feature_values = {feature_key: feature_value for feature_key, feature_value in rows}
+        present_count = sum(1 for column in artifact.feature_columns if column in feature_values)
+        feature_coverage = (
+            present_count / len(artifact.feature_columns) if artifact.feature_columns else 0.0
+        )
+
+        row_frame = pd.DataFrame(
+            [{column: feature_values.get(column, float("nan")) for column in artifact.feature_columns}],
+            columns=artifact.feature_columns,
+        )
+        labels = (
+            list(artifact.pipeline.classes_) if hasattr(artifact.pipeline, "classes_") else list(LABELS)
+        )
+        if labels and not isinstance(labels[0], str):
+            # xgboost artifacts are fitted on integer-encoded labels with no saved label
+            # order, so their raw predictions can't be decoded back to signal strings here.
+            raise ValueError(
+                f"Model artifact {model_name} predicts numeric class ids, not signal labels "
+                "(xgboost artifacts aren't supported by score_event_with_trained_model yet)"
+            )
+        raw_prediction = artifact.pipeline.predict(row_frame)[0]
+        signal = str(raw_prediction)
+        probabilities = _safe_predict_proba(artifact.pipeline, row_frame)
+        confidence = _confidence_from_probabilities(signal, probabilities, 0, labels=labels)
+        score = SIGNAL_VALUES.get(signal, 0.0)
+
+        if write_signal:
+            con.execute(
+                """
+                INSERT OR REPLACE INTO signal_outputs (
+                    event_id, model_name, signal, confidence, generated_at
+                )
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                """,
+                [event_id, output_model_name, signal, confidence],
+            )
+
+    return EventSignal(
+        event_id=event_id,
+        model_name=output_model_name,
+        signal=signal,
+        confidence=confidence,
+        score=score,
+        feature_coverage=feature_coverage,
     )
 
 

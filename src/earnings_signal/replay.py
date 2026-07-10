@@ -257,6 +257,32 @@ def _create_replay_event(
             """,
             [replay_event_id, "replay", source["event_id"]],
         )
+        con.execute(
+            """
+            INSERT OR REPLACE INTO model_features (
+                event_id, feature_set, feature_name, feature_value
+            )
+            SELECT ?, feature_set, feature_name, feature_value
+            FROM model_features
+            WHERE event_id = ? AND feature_set = 'finbert_v1'
+            """,
+            [replay_event_id, source["event_id"]],
+        )
+        con.execute(
+            """
+            INSERT OR REPLACE INTO finbert_chunk_scores (
+                event_id, section_type, section_sequence, chunk_index, model_name,
+                positive_score, negative_score, neutral_score, sentiment_score, word_count,
+                chunk_text
+            )
+            SELECT ?, section_type, section_sequence, chunk_index, model_name,
+                positive_score, negative_score, neutral_score, sentiment_score, word_count,
+                chunk_text
+            FROM finbert_chunk_scores
+            WHERE event_id = ?
+            """,
+            [replay_event_id, source["event_id"]],
+        )
         _set_status(
             con,
             event_id=replay_event_id,

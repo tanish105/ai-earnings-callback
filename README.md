@@ -19,6 +19,7 @@ Stage 1 sets up the local data layer and ingestion commands:
 - Research settings: `config/research_settings.yaml`
 - Methodology notes: `docs/methodology.md`
 - Project brief: `docs/project_brief.md`
+- Next-phase PRD (full-stack product + explainability layer): `docs/PRD.md`
 - Target variable: 3-day abnormal return versus `QQQ`
 - Default transcript input: user-supplied CSV now, paste/upload workflow later
 - Default price source: `yfinance`

@@ -103,11 +103,12 @@ CREATE TABLE IF NOT EXISTS keyword_topic_hits (
 );
 
 CREATE TABLE IF NOT EXISTS signal_outputs (
-    event_id VARCHAR PRIMARY KEY,
+    event_id VARCHAR NOT NULL,
     model_name VARCHAR NOT NULL,
     signal VARCHAR NOT NULL,
     confidence DOUBLE,
-    generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id, model_name)
 );
 
 CREATE TABLE IF NOT EXISTS realized_outcomes (
@@ -236,3 +237,30 @@ def _apply_migrations(con: duckdb.DuckDBPyConnection) -> None:
         )
         """
     )
+
+    signal_outputs_pk_columns = [
+        row[1]
+        for row in con.execute("PRAGMA table_info('signal_outputs')").fetchall()
+        if row[5] > 0
+    ]
+    if signal_outputs_pk_columns == ["event_id"]:
+        con.execute("ALTER TABLE signal_outputs RENAME TO signal_outputs_old")
+        con.execute(
+            """
+            CREATE TABLE signal_outputs (
+                event_id VARCHAR NOT NULL,
+                model_name VARCHAR NOT NULL,
+                signal VARCHAR NOT NULL,
+                confidence DOUBLE,
+                generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (event_id, model_name)
+            )
+            """
+        )
+        con.execute(
+            """
+            INSERT INTO signal_outputs (event_id, model_name, signal, confidence, generated_at)
+            SELECT event_id, model_name, signal, confidence, generated_at FROM signal_outputs_old
+            """
+        )
+        con.execute("DROP TABLE signal_outputs_old")

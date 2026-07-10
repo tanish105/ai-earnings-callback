@@ -9,8 +9,18 @@ from pathlib import Path
 import pandas as pd
 
 from earnings_signal.db import connect, init_db
+from earnings_signal.finbert_sentiment import (
+    DEFAULT_FINBERT_MODEL,
+    PredictionFn,
+    build_hf_finbert_predictor,
+    compute_finbert_sentiment_features,
+)
 from earnings_signal.ids import make_event_id, normalize_ticker
-from earnings_signal.modeling import EventSignal, score_event_with_rule_baseline
+from earnings_signal.modeling import (
+    EventSignal,
+    score_event_with_rule_baseline,
+    score_event_with_trained_model,
+)
 from earnings_signal.outcomes import compute_realized_outcomes
 from earnings_signal.preprocess_transcripts import quality_check_sections, segment_transcript
 from earnings_signal.sentiment_baseline import compute_lm_sentiment_features
@@ -18,6 +28,19 @@ from earnings_signal.topic_keywords import compute_topic_keyword_features
 
 
 logger = logging.getLogger(__name__)
+
+_finbert_predictor_cache: PredictionFn | None = None
+
+
+def _get_cached_finbert_predictor() -> PredictionFn:
+    global _finbert_predictor_cache
+    if _finbert_predictor_cache is None:
+        _finbert_predictor_cache = build_hf_finbert_predictor(model_name=DEFAULT_FINBERT_MODEL)
+    return _finbert_predictor_cache
+
+TRAINED_MODEL_ARTIFACT_DIR = "models"
+TRAINED_MODEL_NAME = "logistic_regression_v1"
+TRAINED_MODEL_FEATURE_GROUP = "all"
 
 STATUS_SUBMITTED = "submitted"
 STATUS_TRANSCRIPT_AVAILABLE = "transcript_available"
@@ -219,6 +242,10 @@ def submit_transcript_text(
 def process_submitted_event(
     event_id: str,
     db_path: str | Path | None = None,
+    finbert_predictor: PredictionFn | None = None,
+    trained_model_artifact_dir: str | Path = TRAINED_MODEL_ARTIFACT_DIR,
+    trained_model_name: str = TRAINED_MODEL_NAME,
+    trained_model_feature_group: str = TRAINED_MODEL_FEATURE_GROUP,
 ) -> LiveSubmissionResult:
     init_db(db_path) if db_path else init_db()
     con = connect(db_path) if db_path else connect()
@@ -254,7 +281,60 @@ def process_submitted_event(
             STATUS_PROCESSED,
             "Topic keyword features written.",
         )
+        try:
+            predictor = finbert_predictor or _get_cached_finbert_predictor()
+            compute_finbert_sentiment_features(
+                db_path=db_path,
+                predictor=predictor,
+                skip_existing=True,
+            )
+            _log_pipeline_step(
+                db_path,
+                event_id,
+                "finbert_sentiment",
+                STATUS_PROCESSED,
+                "FinBERT features written.",
+            )
+        except RuntimeError as exc:
+            warnings = (*warnings, f"{event_id}:finbert_unavailable:{exc}")
+            _log_pipeline_step(
+                db_path,
+                event_id,
+                "finbert_sentiment",
+                STATUS_PROCESSED,
+                f"FinBERT sentiment skipped: {exc}",
+            )
         signal = score_event_with_rule_baseline(event_id=event_id, db_path=db_path)
+
+        artifact_path = (
+            Path(trained_model_artifact_dir)
+            / f"{trained_model_name}_{trained_model_feature_group}.pkl"
+        )
+        if artifact_path.exists():
+            try:
+                score_event_with_trained_model(
+                    event_id=event_id,
+                    db_path=db_path,
+                    artifact_dir=trained_model_artifact_dir,
+                    model_name=trained_model_name,
+                    feature_group=trained_model_feature_group,
+                )
+                _log_pipeline_step(
+                    db_path,
+                    event_id,
+                    "trained_model_signal",
+                    STATUS_PROCESSED,
+                    "Trained-model signal written.",
+                )
+            except Exception as exc:  # secondary signal: never let it fail the submission
+                warnings = (*warnings, f"{event_id}:trained_model_unavailable:{exc}")
+                _log_pipeline_step(
+                    db_path,
+                    event_id,
+                    "trained_model_signal",
+                    STATUS_PROCESSED,
+                    f"Trained-model signal skipped: {exc}",
+                )
 
         con = connect(db_path) if db_path else connect()
         with con:
