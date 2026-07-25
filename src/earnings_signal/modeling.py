@@ -405,6 +405,25 @@ def run_walk_forward_validation(
     )
 
 
+# `signal_outputs` can hold multiple rows per event_id now (PK is (event_id, model_name)) since a
+# live-submitted event may have both a rule-baseline and a trained-model signal. Any query that joins
+# earnings_events/pipeline_status to signal_outputs on event_id alone will fan out one row per model
+# once both exist - this subquery picks a single "primary" row per event (rule baseline preferred,
+# matching the Phase 1 "rule stays primary" decision; otherwise the most recently generated).
+PRIMARY_SIGNAL_SUBQUERY_SQL = """
+    SELECT event_id, model_name, signal, confidence
+    FROM (
+        SELECT event_id, model_name, signal, confidence,
+               ROW_NUMBER() OVER (
+                   PARTITION BY event_id
+                   ORDER BY CASE WHEN model_name LIKE '%rule%' THEN 0 ELSE 1 END, generated_at DESC
+               ) AS rn
+        FROM signal_outputs
+    )
+    WHERE rn = 1
+"""
+
+
 def write_signal_outputs(
     db_path: str | Path | None,
     evaluation: ModelEvaluation,

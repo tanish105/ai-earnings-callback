@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import duckdb
 
 from earnings_signal.config import DB_PATH, ensure_data_dirs
+
+# Multiple connections to the same file, even across threads within one process, are fine once
+# open - verified directly - but opening a *new* connection can transiently collide with another
+# connection that is mid-open/mid-DDL at that exact instant, especially under concurrent load (this
+# surfaced once the API's write-worker thread introduced a real concurrent writer; see
+# docs/PRD.md Phase 4 for what was tried and ruled out). A short bounded retry clears it.
+_CONNECT_RETRY_ATTEMPTS = 8
+_CONNECT_RETRY_DELAY_SECONDS = 0.05
 
 
 SCHEMA_SQL = """
@@ -161,9 +170,18 @@ CREATE TABLE IF NOT EXISTS replay_runs (
 """
 
 
-def connect(db_path: str | Path = DB_PATH) -> duckdb.DuckDBPyConnection:
+def connect(db_path: str | Path = DB_PATH, read_only: bool = False) -> duckdb.DuckDBPyConnection:
     ensure_data_dirs()
-    return duckdb.connect(str(db_path))
+    last_exc: duckdb.IOException | None = None
+    for attempt in range(_CONNECT_RETRY_ATTEMPTS):
+        try:
+            return duckdb.connect(str(db_path), read_only=read_only)
+        except duckdb.IOException as exc:
+            last_exc = exc
+            if attempt < _CONNECT_RETRY_ATTEMPTS - 1:
+                time.sleep(_CONNECT_RETRY_DELAY_SECONDS)
+    assert last_exc is not None
+    raise last_exc
 
 
 def init_db(db_path: str | Path = DB_PATH) -> None:

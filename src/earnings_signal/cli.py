@@ -11,6 +11,7 @@ from earnings_signal.backtest import (
 )
 from earnings_signal.config import DB_PATH
 from earnings_signal.db import init_db
+from earnings_signal.explain import build_signal_explanation
 from earnings_signal.finbert_sentiment import (
     backfill_finbert_chunk_text,
     compare_finbert_to_lm_baseline,
@@ -422,6 +423,13 @@ def main() -> None:
         help="Optional delay between printed replay steps for demo pacing.",
     )
 
+    explain = subparsers.add_parser(
+        "explain-event",
+        help="Show a plain-language, evidence-backed explanation for a scored event.",
+    )
+    explain.add_argument("--event-id", required=True, help="Earnings event_id to explain.")
+    explain.add_argument("--evidence-limit", type=int, default=3, help="Excerpts per reason card.")
+
     subparsers.add_parser("validate", help="Run Stage 1 data validation checks.")
 
     args = parser.parse_args()
@@ -746,6 +754,32 @@ def main() -> None:
             f"confidence={result.confidence}, abnormal_return={result.abnormal_return}, "
             f"outcome_label={result.outcome_label}"
         )
+    elif args.command == "explain-event":
+        explanation = build_signal_explanation(
+            args.event_id,
+            db_path=db_path,
+            evidence_limit=args.evidence_limit,
+        )
+        print(
+            f"{explanation.ticker} {explanation.company_name} {explanation.earnings_date} "
+            f"signal={explanation.signal} confidence={explanation.confidence_label} "
+            f"({explanation.data_maturity_label})"
+        )
+        print("Top reasons:")
+        for reason in explanation.top_reasons:
+            keywords = ", ".join(reason.matched_keywords) or "no direct keyword match"
+            print(
+                f"  [{reason.theme}] {reason.direction} ({reason.strength}): "
+                f"{reason.plain_language} (keywords: {keywords})"
+            )
+            for excerpt in reason.evidence_excerpts:
+                print(f"      {excerpt.section_type} [{excerpt.sentiment_label}]: {excerpt.text}")
+        if explanation.tone_shift_notes:
+            print("Tone notes:")
+            for note in explanation.tone_shift_notes:
+                print(f"  - {note}")
+        print(f"LM word counts: {explanation.lm_word_counts}")
+        print(explanation.disclaimer)
     elif args.command == "validate":
         report = validate_stage1_data(db_path)
         if not report.issues:

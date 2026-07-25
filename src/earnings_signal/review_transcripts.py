@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 
 from earnings_signal.config import DATA_DIR, RAW_DATA_DIR
 from earnings_signal.db import connect, init_db
+from earnings_signal.ids import normalize_ticker
 from earnings_signal.ingest_transcripts import ingest_transcript_csv
 from earnings_signal.preprocess_transcripts import preprocess_all_transcripts
 
@@ -23,9 +24,20 @@ DEFAULT_TRANSCRIPT_CSV = RAW_DATA_DIR / "stage2_review_transcripts.csv"
 DEFAULT_REVIEW_CSV = DEFAULT_OUTPUT_DIR / "stage2_review_report.csv"
 
 ARTICLE_START_RE = re.compile(r"^Prepared Remarks:?$", re.IGNORECASE)
+# fool.com switched templates sometime in 2025: newer pages drop the "Prepared Remarks"
+# heading entirely (replaced by an AI-generated summary block) and mark the transcript body
+# with this heading instead, followed by plain speaker-labeled dialogue with no Q&A heading.
+FULL_TRANSCRIPT_START_RE = re.compile(r"^Full Conference Call Transcript:?$", re.IGNORECASE)
 ARTICLE_END_RE = re.compile(
-    r"^(call participants:?|this article is a transcript|stocks mentioned)$",
+    r"^(call participants:?|stocks mentioned|read next)$",
     re.IGNORECASE,
+)
+ARTICLE_END_PREFIX_RE = re.compile(r"^this article is a transcript", re.IGNORECASE)
+OPERATOR_SPEAKER_RE = re.compile(r"^Operator:?$", re.IGNORECASE | re.MULTILINE)
+
+TRANSCRIPT_URL_RE = re.compile(
+    r"https://www\.fool\.com/earnings/call-transcripts/"
+    r"(?P<year>\d{4})/(?P<month>\d{2})/(?P<day>\d{2})/(?P<slug>[a-z0-9-]+)/"
 )
 
 
@@ -80,6 +92,9 @@ def fetch_transcript_text(url: str) -> str:
     lines = [line.strip() for line in soup.get_text("\n").splitlines() if line.strip()]
     transcript_lines = _slice_article_text(lines)
     text = "\n".join(transcript_lines).strip()
+    has_prepared_remarks_marker = (
+        "Prepared Remarks" in text or "Full Conference Call Transcript" in text
+    )
     has_qa_heading = (
         "Questions and Answers" in text
         or "Questions & Answers" in text
@@ -90,10 +105,58 @@ def fetch_transcript_text(url: str) -> str:
         or "go to analyst questions" in text.lower()
         or "start with investor q&a" in text.lower()
         or "get in some analyst questions" in text.lower()
+        or OPERATOR_SPEAKER_RE.search(text) is not None
     )
-    if "Prepared Remarks" not in text or not has_qa_heading:
+    if not has_prepared_remarks_marker or not has_qa_heading:
         raise ValueError(f"Could not extract transcript body cleanly from {url}")
     return text
+
+
+def discover_motley_fool_transcript_urls(
+    ticker: str,
+    exchange: str = "nasdaq",
+    request_timeout: float = 15.0,
+) -> list[dict[str, str]]:
+    """Best-effort discovery of a ticker's Motley Fool transcript URLs.
+
+    fool.com's per-ticker quote page (`/quote/{exchange}/{ticker}/`) is server-rendered and
+    embeds direct links to that company's own `/earnings/call-transcripts/...` pages, so this
+    reads that page and extracts them rather than scraping a search engine (which is
+    bot-gated). A handful of tickers use a fool.com slug that differs from their trading
+    ticker (e.g. Alphabet is listed under "goog", not "googl") — those raise `ValueError`
+    here rather than silently returning nothing, since the caller needs to supply the
+    correct slug via `ticker=`. Results should still be spot-checked before being appended
+    to `config/stage2_review_sources.csv`: this only confirms a transcript page exists at
+    that URL, not that `fetch_transcript_text` can cleanly parse it.
+    """
+    normalized = normalize_ticker(ticker)
+    quote_url = f"https://www.fool.com/quote/{exchange}/{normalized.lower()}/"
+    response = requests.get(
+        quote_url,
+        headers={"User-Agent": "Mozilla/5.0 ai-earnings-callback transcript discovery"},
+        timeout=request_timeout,
+    )
+    response.raise_for_status()
+    if response.url.rstrip("/") == "https://www.fool.com":
+        raise ValueError(
+            f"No Motley Fool quote page found for {normalized} on exchange={exchange} "
+            "(request redirected to the homepage) - this ticker may use a different "
+            "fool.com slug"
+        )
+
+    ticker_token = re.compile(rf"(^|-){re.escape(normalized.lower())}(-|$)")
+    candidates: dict[str, str] = {}
+    for match in TRANSCRIPT_URL_RE.finditer(response.text):
+        if not ticker_token.search(match.group("slug")):
+            continue
+        candidates[match.group(0)] = (
+            f"{match.group('year')}-{match.group('month')}-{match.group('day')}"
+        )
+
+    return [
+        {"date": date_str, "url": url}
+        for url, date_str in sorted(candidates.items(), key=lambda item: item[1])
+    ]
 
 
 def run_stage2_review(
@@ -129,10 +192,13 @@ def _slice_article_text(lines: list[str]) -> list[str]:
         if ARTICLE_START_RE.match(line) and idx > 0 and not lines[idx - 1].lower().startswith("contents"):
             start = idx
             break
+        if FULL_TRANSCRIPT_START_RE.match(line):
+            start = idx + 1
+            break
 
     end = len(lines)
     for idx in range(start + 5, len(lines)):
-        if ARTICLE_END_RE.match(lines[idx]):
+        if ARTICLE_END_RE.match(lines[idx]) or ARTICLE_END_PREFIX_RE.match(lines[idx]):
             end = idx
             break
 

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -21,6 +23,12 @@ class PriceIngestionResult:
     start: str
     end: str
     provider: str = "yfinance"
+
+
+@dataclass(frozen=True)
+class BatchPriceIngestionResult:
+    succeeded: list[PriceIngestionResult] = field(default_factory=list)
+    failed: dict[str, str] = field(default_factory=dict)
 
 
 def fetch_price_history(ticker: str, start: str | date, end: str | date) -> pd.DataFrame:
@@ -99,6 +107,46 @@ def ingest_price_history(
         result.provider,
     )
     return result
+
+
+def ingest_price_history_batch(
+    tickers: Sequence[str],
+    start: str | date,
+    end: str | date,
+    db_path: str | Path | None = None,
+    provider: str = "yfinance",
+    max_retries: int = 3,
+    retry_backoff_seconds: float = 2.0,
+) -> BatchPriceIngestionResult:
+    succeeded: list[PriceIngestionResult] = []
+    failed: dict[str, str] = {}
+
+    for ticker in tickers:
+        normalized = normalize_ticker(ticker)
+        last_error: Exception | None = None
+        for attempt in range(1, max_retries + 1):
+            try:
+                result = ingest_price_history(
+                    normalized, start, end, db_path=db_path, provider=provider
+                )
+                succeeded.append(result)
+                last_error = None
+                break
+            except Exception as exc:  # yfinance is flaky over batches: rate limits, timeouts,
+                last_error = exc      # delisted/renamed tickers, transient empty responses
+                logger.warning(
+                    "Price ingestion failed for %s (attempt %s/%s): %s",
+                    normalized,
+                    attempt,
+                    max_retries,
+                    exc,
+                )
+                if attempt < max_retries:
+                    time.sleep(retry_backoff_seconds * attempt)
+        if last_error is not None:
+            failed[normalized] = str(last_error)
+
+    return BatchPriceIngestionResult(succeeded=succeeded, failed=failed)
 
 
 def _optional_float(value: object) -> float | None:

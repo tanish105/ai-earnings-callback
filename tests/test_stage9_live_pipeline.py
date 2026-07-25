@@ -11,6 +11,7 @@ from earnings_signal.live_pipeline import (
     STATUS_WAITING_FOR_OUTCOME,
     evaluate_pending_outcomes,
     extract_pdf_text,
+    get_submission_status,
     inspect_pipeline_statuses,
     process_submitted_event,
     submit_transcript_file,
@@ -76,6 +77,39 @@ def test_submit_transcript_file_runs_live_pipeline_and_generates_pending_signal(
     assert signal_row[0] == "live_rule_baseline_v1"
     assert signal_row[1] == result.signal
     assert log_count >= 5
+
+
+def test_inspect_pipeline_statuses_does_not_duplicate_rows_with_two_signals(tmp_path: Path) -> None:
+    db_path = tmp_path / "test.duckdb"
+    result = submit_transcript_text(
+        transcript_text=_sample_transcript(),
+        ticker="IBM",
+        company_name="IBM Corporation",
+        earnings_date="2024-01-24",
+        db_path=db_path,
+        run_pipeline=False,
+    )
+
+    with duckdb.connect(str(db_path)) as con:
+        con.execute(
+            """
+            INSERT INTO signal_outputs (event_id, model_name, signal, confidence)
+            VALUES (?, 'live_rule_baseline_v1', 'bullish', 0.6),
+                   (?, 'logistic_regression_v1_all', 'bearish', 0.4)
+            """,
+            [result.event_id, result.event_id],
+        )
+
+    statuses = inspect_pipeline_statuses(db_path=db_path)
+    matching = [row for row in statuses if row.event_id == result.event_id]
+    assert len(matching) == 1
+    assert matching[0].signal == "bullish"
+
+    single = get_submission_status(result.event_id, db_path=db_path)
+    assert single is not None
+    assert single.signal == "bullish"
+
+    assert get_submission_status("does-not-exist", db_path=db_path) is None
 
 
 def test_extract_pdf_text_reads_pages(monkeypatch, tmp_path: Path) -> None:

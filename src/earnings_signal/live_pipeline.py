@@ -17,6 +17,7 @@ from earnings_signal.finbert_sentiment import (
 )
 from earnings_signal.ids import make_event_id, normalize_ticker
 from earnings_signal.modeling import (
+    PRIMARY_SIGNAL_SUBQUERY_SQL,
     EventSignal,
     score_event_with_rule_baseline,
     score_event_with_trained_model,
@@ -432,7 +433,7 @@ def inspect_pipeline_statuses(
     con = connect(db_path) if db_path else connect()
     with con:
         rows = con.execute(
-            """
+            f"""
             SELECT
                 ps.event_id,
                 e.ticker,
@@ -446,28 +447,60 @@ def inspect_pipeline_statuses(
                 ps.outcome_check_after
             FROM pipeline_status ps
             JOIN earnings_events e USING (event_id)
-            LEFT JOIN signal_outputs s USING (event_id)
+            LEFT JOIN ({PRIMARY_SIGNAL_SUBQUERY_SQL}) s USING (event_id)
             ORDER BY ps.updated_at DESC
             LIMIT ?
             """,
             [limit],
         ).fetchall()
 
-    return [
-        PipelineStatusRow(
-            event_id=row[0],
-            ticker=row[1],
-            company_name=row[2],
-            earnings_date=row[3],
-            status=row[4],
-            last_step=row[5],
-            signal=row[6],
-            confidence=row[7],
-            error_message=row[8],
-            outcome_check_after=row[9],
-        )
-        for row in rows
-    ]
+    return [_pipeline_status_row_from_row(row) for row in rows]
+
+
+def get_submission_status(
+    event_id: str,
+    db_path: str | Path | None = None,
+) -> PipelineStatusRow | None:
+    init_db(db_path) if db_path else init_db()
+    con = connect(db_path) if db_path else connect()
+    with con:
+        row = con.execute(
+            f"""
+            SELECT
+                ps.event_id,
+                e.ticker,
+                e.company_name,
+                e.earnings_date,
+                ps.status,
+                ps.last_step,
+                s.signal,
+                s.confidence,
+                ps.error_message,
+                ps.outcome_check_after
+            FROM pipeline_status ps
+            JOIN earnings_events e USING (event_id)
+            LEFT JOIN ({PRIMARY_SIGNAL_SUBQUERY_SQL}) s USING (event_id)
+            WHERE ps.event_id = ?
+            """,
+            [event_id],
+        ).fetchone()
+
+    return _pipeline_status_row_from_row(row) if row is not None else None
+
+
+def _pipeline_status_row_from_row(row) -> PipelineStatusRow:
+    return PipelineStatusRow(
+        event_id=row[0],
+        ticker=row[1],
+        company_name=row[2],
+        earnings_date=row[3],
+        status=row[4],
+        last_step=row[5],
+        signal=row[6],
+        confidence=row[7],
+        error_message=row[8],
+        outcome_check_after=row[9],
+    )
 
 
 def _preprocess_event(con, event_id: str, raw_text: str) -> tuple[str, ...]:
