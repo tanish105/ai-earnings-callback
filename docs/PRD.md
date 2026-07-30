@@ -323,19 +323,38 @@ and asserting the SSE stream's raw text contains the expected event names.
 
 ## Phase 6 — Frontend (React/Next.js) — six pages, no auth, no multi-user state
 
-- [ ] **Home** — pitch + disclaimer banner + headline stat from `GET /models/backtest`.
-- [ ] **Live Submission** — form → `POST /submissions` → poll status → link to Event Detail.
-- [ ] **Event Detail** (centerpiece) — `GET /events/{id}` + `/events/{id}/explanation`, rendering
+**Status: done.** All six pages built in `frontend/` (Next.js App Router, Tailwind, design tokens
+from `frontend/design-system/earnings-signal/MASTER.md`). Verified against a real running backend:
+typechecked (`tsc --noEmit`) and linted clean, and manually driven end-to-end in a browser — ran a
+full replay of a real NVDA transcript through all 7 SSE pipeline steps (including a cold FinBERT
+load) to a generated signal, followed the link to its Event Detail page and confirmed reason cards
+render with real quoted transcript excerpts, and confirmed Backtest/Methodology render correct
+empty states (zeroed metrics, "not enough labeled events yet") against a database with no realized
+outcomes. Server-side data fetching uses `frontend/src/lib/api.ts`; TS types mirroring the FastAPI
+dataclasses live in `frontend/src/lib/{eventTypes,backtestTypes,replayTypes}.ts`.
+
+- [x] **Home** — pitch + disclaimer banner + headline stat from `GET /models/backtest`.
+- [x] **Live Submission** — form → `POST /submissions` → poll status → link to Event Detail.
+- [x] **Event Detail** (centerpiece) — `GET /events/{id}` + `/events/{id}/explanation`, rendering
       `ReasonCard`s, evidence excerpts, LM word counts, disclaimer, realized outcome if available.
-- [ ] **Replay Mode** — candidate dropdown → SSE stream rendered as a live step timeline, ending in
-      the historical outcome reveal. The interview-demo centerpiece.
-- [ ] **Historical Performance / Backtest Dashboard** — `GET /models/backtest` + `/models/compare`
-      (Sharpe, win rate, drawdown, cumulative-return chart) vs. random/naive-long/stress baselines,
-      with a prominent "backtested research performance, not a live track record" disclaimer. Use the
-      `dataviz` skill for the charts.
-- [ ] **Methodology / Ablation page** — `GET /models/ablation` comparison table + static pipeline
-      write-up + small-sample-size caveat, front and center.
-- Explicitly out of scope: accounts, watchlists, real-time price streaming, mobile app.
+      `frontend/src/app/events/[id]/page.tsx`.
+- [x] **Replay Mode** — candidate dropdown → SSE stream (browser `EventSource`) rendered as a live
+      step timeline, ending in the historical outcome reveal. `frontend/src/app/replay/page.tsx` +
+      `frontend/src/components/ReplayRunner.tsx`.
+- [x] **Historical Performance / Backtest Dashboard** — `GET /models/compare` (win rate, Sharpe,
+      drawdown, cumulative-return chart) vs. random/naive-long/stress baselines, with a prominent
+      "backtested research performance, not a live track record" disclaimer. Hand-rolled SVG charts
+      per the `dataviz` skill (single axis, fixed categorical color order, direct labels — no
+      external charting library needed for 1-4 series). `frontend/src/app/backtest/page.tsx`.
+- [x] **Methodology / Ablation page** — `GET /models/ablation` comparison table + static pipeline
+      write-up (sourced from `docs/methodology.md`) + small-sample-size caveat, front and center.
+      `frontend/src/app/methodology/page.tsx`.
+- Explicitly out of scope, confirmed still unbuilt: accounts, watchlists, real-time price streaming,
+  mobile app.
+- [ ] Not done this pass: driving the *actual* golden path end-to-end against the real product
+      database (`data/earnings_signal.duckdb`) rather than the larger `stage2_review.duckdb` test
+      copy used for verification — that database currently has 0 labeled events (Phase 2 status,
+      unchanged), so Backtest/Methodology will show empty states there until Phase 2 continues.
 
 ## Suggested ordering
 
@@ -371,7 +390,10 @@ of solo effort if done sequentially at a steady pace — treat that as a sizing 
       (83 passed) across several repeated runs after the connection-retry fix, where it had been
       intermittently flaky before. Manual `curl -N` against a running `uvicorn` process not done yet
       (no deployed/long-running instance exists this pass) — flagged as a gap, not silently skipped.
-- [ ] After Phase 6: drive the full golden path locally (submit → event detail → replay → backtest
-      dashboard) per the `verify` skill before deploying.
+- [x] After Phase 6: drove the full golden path locally against a real running backend — ran a
+      replay (real transcript → live pipeline steps, not mocked) through to a generated signal,
+      followed it to Event Detail, and loaded Backtest/Methodology. Not yet done: the same walk
+      starting from `POST /submissions` (Live Submission form) rather than replay, and a check
+      against the real `data/earnings_signal.duckdb` once Phase 2 gives it labeled events.
 - [ ] After Phase 5 deploy: hit the public URL, confirm cold-start is acceptable, confirm a fresh
       container has the baked historical dataset and replay works without any live FinBERT load.
